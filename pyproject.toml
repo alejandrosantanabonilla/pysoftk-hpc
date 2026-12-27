@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pysoftk-hpc"
+version = "0.1.0"
+description = "Exascale Dask-MPI database generation and HPC workflows for PySoftK 2.0+"
+requires-python = ">=3.10,<3.13"
+dependencies = [
+    "pysoftk>=2.0.0",
+    "ase>=3.22.0",
+    "numpy>=1.26.0",
+    "pyarrow>=15.0.0",
+    "pyyaml>=6.0",
+    "dask[distributed]>=2024.1.0",
+]
+
+[project.optional-dependencies]
+mpi = ["dask-mpi>=2022.4.0", "mpi4py>=3.1.5"]
+pyscf = ["pyscf>=2.6.0", "geometric>=1.0"]
+dev = ["pytest>=8.0.0"]
+all-pip = [
+    "pysoftk[calculators]>=2.0.0",
+    "dask-mpi>=2022.4.0",
+    "mpi4py>=3.1.5",
+    "pyscf>=2.6.0",
+    "geometric>=1.0",
+]
+
+[project.scripts]
+pysoftk-hpc = "pysoftk_hpc.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["pysoftk_hpc*"]
+exclude = ["build*", "dist*", "tests*", "configs*", "dask-mpi*", "pre-relax*"]

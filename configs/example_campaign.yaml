@@ -1,0 +1,27 @@
+campaign_name: conjugated_oligomers_v1
+output_dir: ./results_db
+
+execution:
+  backend: mpi          # "local" (laptop/CI) or "mpi" (dask-mpi on Slurm/PBS)
+  n_workers: 4          # used only when backend == "local"
+  max_in_flight: 2000   # bounded scheduler window
+  shard_size: 500       # flush Parquet shard every N completed molecules
+  resume: true          # skip mol_ids already found in output_dir
+
+inputs:
+  mode: smiles_csv      # "smiles_csv" (workers build polymers) or "xyz_glob"
+  path: ./monomers.csv
+  linker_atom: Br
+  repeat_units: 4
+
+pipeline:
+  pre_relax:
+    engine: gfnff       # optional: "openmm", "gfnff", "tblite", or null
+    fmax: 0.05
+    max_steps: 250
+  primary:
+    engine: pyscf       # "pysoftk_gfnff", "pysoftk_tblite", "pyscf", "psi4"
+    xc: B3LYP
+    basis: def2-SVP
+    max_memory_mb: 4000
+    include_forces: false

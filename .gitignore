@@ -1,0 +1,19 @@
+# Virtual environments
+hpc_env/
+.venv/
+venv/
+
+# Python / pytest artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.coverage
+
+# Campaign outputs & scratch
+results_db/
+*.parquet
+*.parquet.tmp
+logs/*~

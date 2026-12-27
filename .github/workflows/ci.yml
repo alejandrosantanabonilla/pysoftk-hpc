@@ -1,0 +1,99 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  OMP_NUM_THREADS: "1"
+  MKL_NUM_THREADS: "1"
+  OPENBLAS_NUM_THREADS: "1"
+  NUMEXPR_NUM_THREADS: "1"
+  # Verify your pysoftk 2.0 repo URL and branch before pushing.
+  # Once PySoftK 2.0.0 is on PyPI, change this to: "pysoftk[calculators]>=2.0.0"
+  # If the pysoftk repo is private, add a PAT secret named PYSOFTK_REPO_TOKEN and use:
+  #   "pysoftk[calculators] @ git+https://x-access-token:${{ secrets.PYSOFTK_REPO_TOKEN }}@github.com/alejandrosantanabonilla/pysoftk.git@main"
+  PYSOFTK_INSTALL_SPEC: "pysoftk[calculators] @ git+https://github.com/alejandrosantanabonilla/pysoftk.git@main"
+
+jobs:
+  core-pyscf-mpi:
+    name: Core + PySCF + Dask-MPI (Ubuntu)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system OpenMPI
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y openmpi-bin libopenmpi-dev
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install PySoftK 2.0 + pysoftk-hpc + PySCF + MPI
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "${PYSOFTK_INSTALL_SPEC}"
+          python -m pip install -e . --no-deps
+          python -m pip install pyarrow pyyaml "dask[distributed]" dask-mpi mpi4py pytest pyscf geometric
+
+      - name: Verify required imports (prevent silent skips)
+        run: |
+          python -c "import pysoftk, pysoftk_hpc, dask_mpi, mpi4py, pyscf, geometric; print('Imports OK')"
+          pysoftk-hpc --help
+
+      - name: Run full test suite (Storage, Native Engines, PySCF, LocalRunner, 4-rank Dask-MPI)
+        run: pytest -vv -rs -k "not psi4"
+
+  psi4-qm:
+    name: Psi4 + Dask-MPI (conda-forge)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash -el {0}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Micromamba with Psi4
+        uses: mamba-org/setup-micromamba@v3
+        with:
+          micromamba-version: latest
+          environment-name: psi4-ci
+          cache-downloads: true
+          create-args: >-
+            python=3.12
+            psi4
+            rdkit
+            ase
+            pyarrow
+            pyyaml
+            dask
+            distributed
+            dask-mpi
+            mpi4py
+            openmpi
+            pytest
+
+      - name: Install pysoftk-hpc (editable, keeping conda-forge stack intact)
+        run: |
+          python -m pip install -e . --no-deps
+
+      - name: Verify Psi4 and MPI imports (prevent silent skips)
+        run: |
+          python -c "import psi4, rdkit, ase, pyarrow, dask_mpi, mpi4py, pysoftk_hpc; print('Psi4:', psi4.__version__)"
+
+      - name: Run Psi4 engine, storage, and worker tests
+        run: |
+          pytest tests/test_storage.py tests/test_engines.py -k "not pyscf and not openmm and not gfnff and not tblite" -vv -rs
+          pytest tests/test_workers.py -k "not pysoftk_linear" -vv -rs
