@@ -50,23 +50,22 @@ def _pick_test_engine() -> dict:
         }
     pytest.skip("No supported engine (gfnff, tblite, openmm, pyscf, psi4) is installed.")
 
-
 def _find_mpi_launcher() -> list[str]:
     for name in ("mpirun", "mpiexec"):
         exe = shutil.which(name)
         if not exe:
             continue
-        cmd = [exe]
-        probe = subprocess.run(
-            [exe, "--help"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        help_text = (probe.stdout or "") + (probe.stderr or "")
-        if "--oversubscribe" in help_text:
-            cmd.append("--oversubscribe")
-        return cmd
+        for extra_flags in (["--oversubscribe"], ["--map-by", ":oversubscribe"]):
+            probe = subprocess.run(
+                [exe, *extra_flags, "-np", "1", sys.executable, "-c", "pass"],
+                capture_output=True,
+                text=True,
+                timeout=20,
+                check=False,
+            )
+            if probe.returncode == 0:
+                return [exe, *extra_flags]
+        return [exe]
     pytest.skip("No MPI launcher (mpirun/mpiexec) found on PATH.")
 
 
