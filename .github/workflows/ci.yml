@@ -1,4 +1,3 @@
-cat << 'EOF' > .github/workflows/ci.yml
 name: CI
 
 on:
@@ -98,4 +97,3 @@ jobs:
         run: |
           pytest tests/test_storage.py tests/test_engines.py -k "not pyscf and not openmm and not gfnff and not tblite" -vv -rs
           pytest tests/test_workers.py -k "not pysoftk_linear" -vv -rs
-EOF
