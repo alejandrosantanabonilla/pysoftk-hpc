@@ -42,15 +42,15 @@ jobs:
 
       - name: Install PySoftK 2.0 + pysoftk-hpc + PySCF + MPI
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install "${PYSOFTK_INSTALL_SPEC}"
-          python -m pip install -e . --no-deps
-          python -m pip install pyarrow pyyaml "dask[distributed]" dask-mpi mpi4py pytest pyscf geometric
+           python -m pip install --upgrade pip
+           python -m pip install "${PYSOFTK_INSTALL_SPEC}"
+           python -m pip install -e . --no-deps
+           python -m pip install numpy ase rdkit pyarrow pyyaml "dask[distributed]" dask-mpi mpi4py pytest pyscf geometric
 
       - name: Verify required imports (prevent silent skips)
         run: |
-          python -c "import pysoftk, pysoftk_hpc, dask_mpi, mpi4py, pyscf, geometric; print('Imports OK')"
-          pysoftk-hpc --help
+           python -c "import numpy, ase, rdkit, pysoftk, pysoftk_hpc, dask_mpi, mpi4py, pyscf, geometric; print('Imports OK')"
+           pysoftk-hpc --help
 
       - name: Run full test suite (Storage, Native Engines, PySCF, LocalRunner, 4-rank Dask-MPI)
         run: pytest -vv -rs -k "not psi4"
