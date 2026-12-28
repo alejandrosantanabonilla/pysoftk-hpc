@@ -93,14 +93,19 @@ def _run_mpi_cli(mpi_cmd: list[str], config_path, n_ranks: int = 4) -> subproces
         "--backend",
         "mpi",
     ]
-    return subprocess.run(
-        cmd,
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=180,
-        check=False,
-    )
+    try:
+        return subprocess.run(
+            cmd,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=180,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        out = exc.stdout.decode("utf-8", errors="replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
+        err = exc.stderr.decode("utf-8", errors="replace") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
+        pytest.fail(f"MPI command timed out after {exc.timeout}s.\n--- STDOUT ---\n{out}\n--- STDERR ---\n{err}")
 
 def _pick_test_engine() -> dict:
     """Return engine config for the first installed backend (fast enough for 4-rank CI)."""
