@@ -16,9 +16,8 @@ env:
   MKL_NUM_THREADS: "1"
   OPENBLAS_NUM_THREADS: "1"
   NUMEXPR_NUM_THREADS: "1"
-  # Verify your pysoftk 2.0 repo URL and branch before pushing.
-  # Once PySoftK 2.0.0 is on PyPI, change this to: "pysoftk[calculators]>=2.0.0"
-  # If the pysoftk repo is private, add a PAT secret named PYSOFTK_REPO_TOKEN and use:
+  # Replace with "pysoftk[calculators]>=2.0.0" once PySoftK 2.0.0 is published on PyPI.
+  # For a private repo, add a PAT secret named PYSOFTK_REPO_TOKEN and use:
   #   "pysoftk[calculators] @ git+https://x-access-token:${{ secrets.PYSOFTK_REPO_TOKEN }}@github.com/alejandrosantanabonilla/pysoftk.git@main"
   PYSOFTK_INSTALL_SPEC: "pysoftk[calculators] @ git+https://github.com/alejandrosantanabonilla/pysoftk.git@main"
 
@@ -45,14 +44,14 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install "${PYSOFTK_INSTALL_SPEC}"
           python -m pip install -e . --no-deps
-          python -m pip install numpy ase rdkit pyarrow pyyaml "dask[distributed]" dask-mpi mpi4py pytest pyscf geometric
+          python -m pip install "numpy<2.4" ase rdkit pyarrow pyyaml "dask[distributed]" dask-mpi mpi4py pytest pyscf geometric
 
       - name: Verify required imports (prevent silent skips)
         run: |
-          python -c "import numpy, ase, rdkit, pysoftk, pysoftk_hpc, dask_mpi, mpi4py, pyscf, geometric; print('Imports OK')"
+          python -c "import numpy, ase, rdkit, pysoftk, pysoftk_hpc, dask_mpi, mpi4py, pyscf, geometric; print('Imports OK | numpy:', numpy.__version__, '| pyscf:', pyscf.__version__)"
           pysoftk-hpc --help
 
-      - name: Run full test suite (Storage, Native Engines, PySCF, LocalRunner, 4-rank Dask-MPI)
+      - name: Run full test suite (Storage, PySCF, LocalRunner, 4-rank Dask-MPI)
         run: pytest -vv -rs -k "not psi4"
 
   psi4-qm:
@@ -91,9 +90,11 @@ jobs:
 
       - name: Verify Psi4 and MPI imports (prevent silent skips)
         run: |
-          python -c "import psi4, rdkit, ase, pyarrow, dask_mpi, mpi4py, pysoftk_hpc; print('Psi4:', psi4.__version__)"
+          python -c "import numpy, psi4, rdkit, ase, pyarrow, dask_mpi, mpi4py, pysoftk_hpc; print('Imports OK | numpy:', numpy.__version__, '| psi4:', psi4.__version__)"
+          pysoftk-hpc --help
 
-      - name: Run Psi4 engine, storage, and worker tests
+      - name: Run Psi4 engine, storage, worker, and 4-rank Dask-MPI tests
         run: |
           pytest tests/test_storage.py tests/test_engines.py -k "not pyscf and not openmm and not gfnff and not tblite" -vv -rs
           pytest tests/test_workers.py -k "not pysoftk_linear" -vv -rs
+          pytest tests/test_mpi_smoke.py -vv -rs
