@@ -50,27 +50,24 @@ def _pick_test_engine() -> dict:
         }
     pytest.skip("No supported engine (gfnff, tblite, openmm, pyscf, psi4) is installed.")
 
-def _find_mpi_launcher() -> list[str]:
-    """Locate mpirun/mpiexec and add --oversubscribe automatically for OpenMPI."""
-    exe = shutil.which("mpirun") or shutil.which("mpiexec")
-    if exe is None:
-        pytest.skip("Neither mpirun nor mpiexec was found on PATH.")
 
-    cmd = [exe]
-    try:
-        ver = subprocess.run(
-            [exe, "--version"],
+def _find_mpi_launcher() -> list[str]:
+    for name in ("mpirun", "mpiexec"):
+        exe = shutil.which(name)
+        if not exe:
+            continue
+        cmd = [exe]
+        probe = subprocess.run(
+            [exe, "--help"],
             capture_output=True,
             text=True,
-            timeout=10,
             check=False,
         )
-        banner = (ver.stdout + ver.stderr).lower()
-        if "open mpi" in banner or "open-rte" in banner or "prterun" in banner:
+        help_text = (probe.stdout or "") + (probe.stderr or "")
+        if "--oversubscribe" in help_text:
             cmd.append("--oversubscribe")
-    except Exception:
-        pass
-    return cmd
+        return cmd
+    pytest.skip("No MPI launcher (mpirun/mpiexec) found on PATH.")
 
 
 def _run_mpi_cli(mpi_cmd: list[str], config_path, n_ranks: int = 4) -> subprocess.CompletedProcess:
