@@ -18,18 +18,37 @@ from pysoftk_hpc.storage import (
     summarize_database,
 )
 
-
-def _pick_native_engine() -> str:
-    """Return the first installed PySoftK native calculator for the MPI smoke test."""
+def _pick_test_engine() -> dict:
+    """Return engine config for the first installed backend (fast enough for 4-rank CI)."""
     for mod_name, engine_name in (
         ("gfnff", "gfnff"),
         ("tblite", "tblite"),
         ("openmm", "openmm"),
     ):
         if importlib.util.find_spec(mod_name) is not None:
-            return engine_name
-    pytest.skip("No native PySoftK calculator (gfnff, tblite, openmm) is installed.")
-
+            return {
+                "engine": engine_name,
+                "mode": "opt",
+                "max_steps": 25,
+                "include_forces": True,
+            }
+    if importlib.util.find_spec("pyscf") is not None:
+        return {
+            "engine": "pyscf",
+            "mode": "sp",
+            "xc": "PBE",
+            "basis": "sto-3g",
+            "include_forces": True,
+        }
+    if importlib.util.find_spec("psi4") is not None:
+        return {
+            "engine": "psi4",
+            "mode": "sp",
+            "method": "pbe/sto-3g",
+            "memory": "1 GB",
+            "include_forces": True,
+        }
+    pytest.skip("No supported engine (gfnff, tblite, openmm, pyscf, psi4) is installed.")
 
 def _find_mpi_launcher() -> list[str]:
     """Locate mpirun/mpiexec and add --oversubscribe automatically for OpenMPI."""
@@ -89,7 +108,12 @@ def test_dask_mpi_end_to_end_and_resume(tmp_path):
     pytest.importorskip("dask_mpi")
 
     mpi_cmd = _find_mpi_launcher()
-    engine = _pick_native_engine()
+    primary_cfg = _pick_test_engine()
+    ...
+        "pipeline": {
+            "store_topology": True,
+            "primary": primary_cfg,
+        },
 
     csv_file = tmp_path / "smoke_mols.csv"
     csv_file.write_text(
