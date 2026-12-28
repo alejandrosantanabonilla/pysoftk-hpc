@@ -102,6 +102,38 @@ def _run_mpi_cli(mpi_cmd: list[str], config_path, n_ranks: int = 4) -> subproces
         check=False,
     )
 
+def _pick_test_engine() -> dict:
+    """Return engine config for the first installed backend (fast enough for 4-rank CI)."""
+    for mod_name, engine_name in (
+        ("gfnff", "gfnff"),
+        ("tblite", "tblite"),
+        ("openmm", "openmm"),
+    ):
+        if importlib.util.find_spec(mod_name) is not None:
+            return {
+                "engine": engine_name,
+                "mode": "opt",
+                "max_steps": 25,
+                "include_forces": True,
+            }
+    if importlib.util.find_spec("pyscf") is not None:
+        return {
+            "engine": "pyscf",
+            "mode": "sp",
+            "xc": "PBE",
+            "basis": "sto-3g",
+            "include_forces": True,
+        }
+    if importlib.util.find_spec("psi4") is not None:
+        return {
+            "engine": "psi4",
+            "mode": "sp",
+            "method": "pbe/sto-3g",
+            "memory": "1 GB",
+            "include_forces": True,
+        }
+    pytest.skip("No supported engine (gfnff, tblite, openmm, pyscf, psi4) is installed.")
+
 
 def test_dask_mpi_end_to_end_and_resume(tmp_path):
     pytest.importorskip("mpi4py")
@@ -109,11 +141,6 @@ def test_dask_mpi_end_to_end_and_resume(tmp_path):
 
     mpi_cmd = _find_mpi_launcher()
     primary_cfg = _pick_test_engine()
-    ...
-        "pipeline": {
-            "store_topology": True,
-            "primary": primary_cfg,
-        },
 
     csv_file = tmp_path / "smoke_mols.csv"
     csv_file.write_text(
@@ -152,12 +179,7 @@ def test_dask_mpi_end_to_end_and_resume(tmp_path):
         },
         "pipeline": {
             "store_topology": True,
-            "primary": {
-                "engine": engine,
-                "mode": "opt",
-                "max_steps": 25,
-                "include_forces": True,
-            },
+            "primary": primary_cfg,
         },
     }
     cfg_path.write_text(yaml.safe_dump(config), encoding="utf-8")
@@ -189,3 +211,5 @@ def test_dask_mpi_end_to_end_and_resume(tmp_path):
     assert res2.returncode == 0, f"MPI run 2 failed:\nSTDOUT:\n{res2.stdout}\nSTDERR:\n{res2.stderr}"
     shards_after = sorted(db_dir.glob("shard_*.parquet"))
     assert shards_after == shards_before
+
+
